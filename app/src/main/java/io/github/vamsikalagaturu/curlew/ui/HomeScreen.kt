@@ -149,6 +149,11 @@ import io.github.vamsikalagaturu.curlew.RecentGroup
 import io.github.vamsikalagaturu.curlew.formatNumber
 import io.github.vamsikalagaturu.curlew.numberKey
 import java.time.Instant
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -761,6 +766,16 @@ private fun RecentsTab(
     var query by rememberSaveable { mutableStateOf("") }
     var missedOnly by rememberSaveable { mutableStateOf(false) }
     val sims = remember { callAccounts(context).takeIf { it.size > 1 }?.associate { it.key to it.label }.orEmpty() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(DateUtils.MINUTE_IN_MILLIS - value % DateUtils.MINUTE_IN_MILLIS)
+            }
+        }
+    }
+    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
     val groups = remember(all, query, missedOnly) {
         val q = query.trim()
         val digits = q.filter { it.isDigit() }
@@ -777,8 +792,7 @@ private fun RecentsTab(
     BackHandler(selected.isNotEmpty()) { selected = emptySet() }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var shown by rememberSaveable(expanded) { mutableIntStateOf(PAGE) }
-    val items = remember(groups, expanded, shown) {
-        val today = LocalDate.now()
+    val items = remember(groups, expanded, shown, today) {
         buildList {
             var lastHeader: String? = null
             groups.forEach { g ->
@@ -865,6 +879,7 @@ private fun RecentsTab(
                                 selected = isSelected,
                                 blocked = numberKey(item.group.number) in blocked,
                                 sim = sims[item.group.latest.account],
+                                now = now,
                                 onCall = onCall,
                                 modifier = base.segment(
                                     active = item.expanded || isSelected,
@@ -1020,6 +1035,7 @@ private fun GroupRow(
     selected: Boolean,
     blocked: Boolean,
     sim: String?,
+    now: Long,
     onCall: (String) -> Unit,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -1027,8 +1043,8 @@ private fun GroupRow(
 ) {
     val context = LocalContext.current
     val latest = group.latest
-    val time = remember(latest.date) {
-        DateUtils.getRelativeTimeSpanString(latest.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    val time = remember(latest.date, now) {
+        DateUtils.getRelativeTimeSpanString(latest.date, now, DateUtils.MINUTE_IN_MILLIS).toString()
     }
     val copy = Modifier.combinedClickable(onClick = onClick, onLongClick = { context.copyNumber(group.number) })
     ListItem(

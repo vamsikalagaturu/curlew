@@ -117,7 +117,7 @@ enum class HaloPattern {
     /** Ripples pulsing outward from the edge, with a few lights orbiting it. */
     Ripples,
 
-    /** Sound-wave arcs pulsing out to the right, rippling along their length: a speaker playing. */
+    /** A rim that swells in a few soft bumps, each rising and falling unevenly like a voice level: a speaker playing. */
     Waves,
 
     /** Rings drawing inward and fading as they reach the edge: sound pulled in, for mute. */
@@ -285,6 +285,12 @@ float blob(float2 p, float r, float t, float seed, float amp) {
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
+// Incommensurate sines, so the swell never settles into a repeating beat.
+float voice(float t) {
+    float v = 0.5 + 0.6 * sin(t * 2.1) * sin(t * 0.77 + 1.3) + 0.25 * sin(t * 5.3);
+    return 0.3 + 0.7 * clamp(v, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float2 p = xy - center;
     float rr = length(p);
@@ -313,14 +319,21 @@ half4 main(float2 xy) {
             alpha += a;
         }
     } else if (mode > 1.5) {
-        // Waves: arcs on the right-hand side only, leaving quickly, each rippling along its length.
-        float side = smoothstep(-0.1, 0.7, cos(ang));
-        for (int i = 0; i < 4; i++) {
+        // Waves: three soft bumps on the rim, each with its own voice level and drifting slowly round; the levels
+        // dip to zero between swells, so the rim rests flat in places rather than pulsing on a beat.
+        float bulge = 0.0;
+        for (int k = 0; k < 3; k++) {
+            float fk = float(k);
+            float c = fk * 2.0943951 + 0.4 * sin(time * 0.13 + fk * 2.0);
+            float d = abs(mod(ang - c + 3.1415927, 6.2831853) - 3.1415927);
+            float level = smoothstep(0.35, 1.0, voice(time * 0.5 + fk * 3.7));
+            bulge += level * exp(-d * d / 0.35);
+        }
+        for (int i = 0; i < 2; i++) {
             float fi = float(i);
-            float phase = fract(time * 0.9 + fi / 4.0);
-            float r = radius * (1.05 + phase * 1.0) + sin(ang * 8.0 - time * 7.0 + fi * 1.5) * radius * 0.03;
-            float a = exp(-abs(rr - r) / (radius * 0.035)) * (1.0 - phase) * side * 0.8;
-            col += mix(tint.rgb, accent.rgb, half(phase)) * half(a);
+            float r = radius * (1.1 + 0.08 * fi + (0.22 - 0.06 * fi) * bulge);
+            float a = exp(-abs(rr - r) / (radius * 0.03)) * (0.35 + 0.55 * bulge) * (0.8 - 0.35 * fi);
+            col += mix(tint.rgb, accent.rgb, half(clamp(bulge, 0.0, 1.0))) * half(a);
             alpha += a;
         }
     } else if (mode > 0.5) {

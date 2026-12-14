@@ -3,6 +3,18 @@
 Each release's notes are its section below; `platform/release.sh` publishes the section whose heading matches
 `appVersion` and refuses to release a version without one.
 
+## 0.2.4
+
+### Recents
+
+- Call times stay current: after leaving Curlew and coming back, "0 minutes ago" no longer sticks until the list
+  changes, and the times keep counting while Recents is open. The Today and Yesterday headings move on at midnight.
+
+### Call screen
+
+- The speaker glow is calmer: instead of arcs pulsing out on a steady beat, the button's rim swells in a few soft
+  bumps that rise and fall unevenly, like a voice.
+
 ## 0.2.3
 
 ### Call screen
